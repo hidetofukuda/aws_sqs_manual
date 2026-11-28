@@ -12,7 +12,7 @@ export interface EnvConfig {
 
 export const devConfig: EnvConfig = {
   stageName: 'dev',
-  account: '111111111111',
+  account: '543216644018',
   region: 'ap-northeast-1',
   removalPolicy: RemovalPolicy.DESTROY,
   lambdaMemoryMb: 256,

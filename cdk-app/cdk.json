@@ -1,5 +1,5 @@
 {
-  "app": "npx tsc && npx tsx bin/cdk-app.ts",
+  "app": "npx tsc && npx tsx lib/app.ts",
   "watch": {
     "include": [
       "**"
