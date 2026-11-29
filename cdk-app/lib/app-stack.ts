@@ -1,4 +1,4 @@
-import { Duration, Stack, StackProps, Validations } from 'aws-cdk-lib';
+import { CfnOutput, Duration, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -41,7 +41,7 @@ export class AppStack extends Stack {
 
     const consumer = new NodejsFunction(this, 'Consumer', {
       entry: 'lambda/consumer/index.ts',
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       timeout: fnTimeout,
       memorySize: config.lambdaMemoryMb,
       logGroup,
@@ -62,5 +62,12 @@ export class AppStack extends Stack {
       id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]',
       reason: 'AWSLambdaBasicExecutionRole is the minimal managed policy for CloudWatch Logs.',
     });
+
+    new CfnOutput(this, 'IngestQueueUrl', { value: ingest.queue.queueUrl });
+    new CfnOutput(this, 'DlqUrl', { value: ingest.dlq.queueUrl });
+    new CfnOutput(this, 'DlqArn', { value: ingest.dlq.queueArn });
+    new CfnOutput(this, 'TableName', { value: table.tableName });
+    new CfnOutput(this, 'ConsumerLogGroupName', { value: logGroup.logGroupName });
+    new CfnOutput(this, 'DlqAlarmName', { value: ingest.dlqAlarm.alarmName });
   }
 }
