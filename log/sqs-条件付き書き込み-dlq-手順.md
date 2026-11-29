@@ -312,16 +312,22 @@ aws sqs get-queue-attributes --queue-url "$DLQ_URL" \
   --attribute-names ApproximateNumberOfMessages
 ```
 
-中身を覗きます（`--visibility-timeout 0` にしておくと、見た後すぐ DLQ 上で再び見える状態に戻ります。削除はしません）。
+中身を覗きます（削除はしません。30 秒後に DLQ 上で再び見える状態に戻ります）。
 
 ```bash
 aws sqs receive-message --queue-url "$DLQ_URL" \
-  --max-number-of-messages 10 --visibility-timeout 0 \
+  --max-number-of-messages 10 --visibility-timeout 30 \
   --attribute-names ApproximateReceiveCount \
-  --query "Messages[].{body:Body,receiveCount:Attributes.ApproximateReceiveCount}"
+  --query "Messages[].{id:MessageId,body:Body,receiveCount:Attributes.ApproximateReceiveCount}"
 ```
 
-**期待結果**: 送った本文が並び、`receiveCount` は 4 前後（本体キューで 3 回 + DLQ 移動時の受信 + 今回の受信）。
+**期待結果**: 送った本文が並び、`receiveCount` は 4〜5 前後（本体キューでの受信回数を引き継ぎ、覗くたびに +1 される）。
+
+> **注意**
+>
+> - `--visibility-timeout 0` にすると、受信したメッセージがすぐ再び見える状態に戻るため、**1 回の取得で同じメッセージが何度も返ってくる**ことがあります（そのたびに `receiveCount` も増える）。同じメッセージかどうかは `id`（MessageId）で見分けます。
+> - 件数は `receive-message` ではなく、上の `get-queue-attributes`（`ApproximateNumberOfMessages`）で確認します。
+> - DLQ 自体には `maxReceiveCount` を設定していないので、何回覗いてもさらに別のキューへ移ることはありません。
 
 ### 4.5 DLQ アラームを確認する
 
