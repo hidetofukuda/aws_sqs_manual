@@ -1,4 +1,4 @@
-# AWS Organizations で開発・本番アカウントを作成する手順
+# AWS Organizations で開発・本番アカウントを作成手順
 
 IAM Identity Center で開発用と本番用の 2 アカウントにログインできるようにするため、先に AWS Organizations で組織を作り、その中に開発アカウントと本番アカウントを用意します。Identity Center の設定は、この手順のあとに [aws-cdk-manual.md の「3-2. Identity Center の設定」](aws-cdk-manual.md) で行います。
 
