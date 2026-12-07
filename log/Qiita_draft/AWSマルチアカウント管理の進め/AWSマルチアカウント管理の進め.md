@@ -26,7 +26,7 @@ IAMと何が違うの？　一緒に使っていいものなの？　私自身�
 
 どうも、nama茶と申します。この記事は、システムアドベントカレンダー12日目の記事です。
 
-私自身、個人の開発でAWSを触ることはあるのですが、業務で携わったことは一回もありません。少しでも大規模案件向けにAWSの勉強をしようと思い、今回はIdentity Centerの設定手順を書いていきます。
+私自身、個人の開発でAWSを触ることはあるのですが、業務で携わったことは少ししかありません。少しでも大規模案件向けにAWSの勉強をしようと思い、今回はIdentity Centerの設定手順を書いていきます。
 
 こんな方に向けて書いています。
 
@@ -52,7 +52,7 @@ IAMの詳しい説明は省きますが、ざっくり言うと「AWSで、誰�
 
 IAM Identity Center は、IAMより後から登場した、複数のAWSアカウントへのログインをまとめて管理するためのサービスです。もとは「AWS Single Sign-On（AWS SSO）」という名前で、2022年に今の名前へ変わりました。
 IAMユーザーを置き換えるものではなく、裏側では、各アカウントにIAMロールが自動で作られ、ユーザーはそのロールを使ってログインします。
-ざっくり言うと「IAMの上に乗った、人のログインを管理する仕組み」です。
+つまり「IAMの上に乗った、人のログインを管理する仕組み」です。
 
 | 項目 | IAM（IAMユーザー） | IAM Identity Center |
 | --- | --- | --- |
@@ -113,7 +113,8 @@ Identity Center で複数のアカウントを管理するには、開発用と�
 
 AWS マネジメントコンソールで、管理アカウント（Organizations の管理アカウント）にサインインして設定します。
 
-<!-- TODO 画像かコンソールの内容を貼る -->
+<!-- TODO 【✓】画像かコンソールの内容を貼る -->
+log/Qiita_draft/AWSマルチアカウント管理の進め/image/2-1. Identity Center を有効化する 画像.png
 
 #### 2-1. Identity Center を有効化する
 
@@ -195,13 +196,22 @@ aws configure sso
 途中でブラウザーが開くので認可すると、アクセスできるアカウントと許可セットの一覧が表示されます。使うものを選んでください。
 
 <!-- TODO 画像かコンソールの内容を貼る -->
+```
+ % aws configure sso
 
+SSO session name (Recommended): dev-access
+SSO start URL [None]: https://d-xxxxxxx.awsapps.com/start
+SSO region [None]: ap-northeast-1
+SSO registration scopes [sso:account:access]: sso:account:access
+
+https://oidc.ap-northeast-1.amazonaws.com/authorize?response_type=code&client_id=_xxxx&redirect_uri=yyyy&state=zzzz&code_challenge_method=aaa&scopes=bbb&code_challenge
+```
 設定は `~/.aws/config` に保存されます。
 
 #### 4-2. ログインする
 
 ```bash
-aws sso login --profile dev
+aws sso login --profile dev-access
 ```
 
 ログインは SSO セッション単位で 1 回行えば、同じセッションを使うプロファイルすべてに有効です。一時的な認証情報は期限が切れるので、失効したら同じコマンドで再ログインします。
@@ -272,7 +282,7 @@ IAMがいらなくなるわけではなく、サービス間の権限などは�
 
 ## 次に試してみたいこと
 
-企業で使う場合、AWSControlCenter利用するという手段もあるらしいです。
+企業で使う場合、AWSControlCenter利用するという手段もあります。
 先ほど話した、Organizationがidentity centerの設定を一つのサービスで全部やってくれます。
 一方で、まとめて利用する分、使い勝手がちがうようなので、こちらは比較した結果をまただしたい。
 

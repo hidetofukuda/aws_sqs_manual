@@ -1,0 +1,3 @@
+node_modules/
+# 接続設定（プロファイル名・アカウント ID）。コミットしない
+live-config.local.json
