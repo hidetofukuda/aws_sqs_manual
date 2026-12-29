@@ -1,7 +1,7 @@
 import { RemovalPolicy } from 'aws-cdk-lib';
 
 export interface EnvConfig {
-  stageName: 'dev' | 'prd';
+  stageName: 'dev' | 'prd' | 'emu';
   account: string;
   region: string;
   removalPolicy: RemovalPolicy;
@@ -14,6 +14,16 @@ export const devConfig: EnvConfig = {
   stageName: 'dev',
   account: '349607459246',
   region: 'ap-northeast-1',
+  removalPolicy: RemovalPolicy.DESTROY,
+  lambdaMemoryMb: 256,
+  maxReceiveCount: 3,
+  lambdaMaxConcurrency: 2,
+};
+
+export const emuConfig: EnvConfig = {
+  stageName: 'emu',
+  account: '000000000000',
+  region: 'us-east-1',
   removalPolicy: RemovalPolicy.DESTROY,
   lambdaMemoryMb: 256,
   maxReceiveCount: 3,
