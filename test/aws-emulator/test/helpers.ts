@@ -17,6 +17,7 @@ import {
   SQSClient,
 } from '@aws-sdk/client-sqs';
 import type { SQSBatchResponse, SQSEvent, SQSRecord } from 'aws-lambda';
+import type { OrderCreatedV1 } from '../../../cdk-app/contracts';
 import { devConfig } from '../../../cdk-app/lib/config';
 
 export type Handler = (event: SQSEvent) => Promise<SQSBatchResponse>;
@@ -71,6 +72,27 @@ export const loadHandler = (tableName: string): Handler => {
 
 // ---- イベントとログ ----
 
+/** order.created v1 のイベント。eventId は毎回新しくなる（別のイベント） */
+export const orderEvent = (
+  orderId: unknown,
+  amount: unknown,
+  overrides: Partial<Record<keyof OrderCreatedV1, unknown>> = {},
+): OrderCreatedV1 =>
+  ({
+    schemaVersion: '1',
+    eventId: randomUUID(),
+    eventType: 'order.created',
+    occurredAt: new Date().toISOString(),
+    source: 'emulator-test',
+    correlationId: randomUUID(),
+    data: { orderId, amount },
+    ...overrides,
+  }) as OrderCreatedV1;
+
+/** orderEvent() を SQS の本文（JSON 文字列）にする */
+export const order = (orderId: unknown, amount: unknown, overrides?: Parameters<typeof orderEvent>[2]): string =>
+  JSON.stringify(orderEvent(orderId, amount, overrides));
+
 /** 手で組み立てる SQS レコード */
 export const makeRecord = (body: string, overrides: Partial<SQSRecord> = {}): SQSRecord => ({
   messageId: randomUUID(),
@@ -95,7 +117,10 @@ export interface LogEntry {
   msg?: string;
   reason?: string;
   messageId: string;
+  eventId?: string;
+  correlationId?: string;
   receiveCount?: string;
+  violations?: string[];
 }
 
 /** ハンドラーの JSON ログを集める。後始末は afterEach の jest.restoreAllMocks() で行う */

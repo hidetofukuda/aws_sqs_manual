@@ -9,11 +9,11 @@ import {
   loadHandler,
   type LogEntry,
   makeRecord,
+  order,
+  orderEvent,
   sleep,
   sqs,
 } from './helpers';
-
-const order = (orderId: unknown, amount: unknown): string => JSON.stringify({ orderId, amount });
 
 describe('ハンドラー + DynamoDB', () => {
   let tableName: string;
@@ -40,7 +40,8 @@ describe('ハンドラー + DynamoDB', () => {
   });
 
   test('C-01 新規の注文が保存される', async () => {
-    const record = makeRecord(order('C01', 1000));
+    const event = orderEvent('C01', 1000);
+    const record = makeRecord(JSON.stringify(event));
     const before = Date.now();
 
     await expect(handler({ Records: [record] })).resolves.toEqual({ batchItemFailures: [] });
@@ -49,6 +50,10 @@ describe('ハンドラー + DynamoDB', () => {
     expect(item).toEqual({
       pk: { S: 'ORDER#C01' },
       amount: { N: '1000' },
+      eventId: { S: event.eventId },
+      correlationId: { S: event.correlationId },
+      source: { S: event.source },
+      occurredAt: { S: event.occurredAt },
       messageId: { S: record.messageId },
       createdAt: { S: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) },
     });
@@ -57,7 +62,7 @@ describe('ハンドラー + DynamoDB', () => {
     expect(createdAt).toBeLessThanOrEqual(Date.now());
   });
 
-  test('C-02 別メッセージの重複注文は失敗になり、既存の amount は変わらない', async () => {
+  test('C-02 別イベント（eventId が違う）の重複注文は失敗になり、既存の amount は変わらない', async () => {
     const first = makeRecord(order('C02', 1000));
     const duplicate = makeRecord(order('C02', 9999));
     await expect(handler({ Records: [first] })).resolves.toEqual({ batchItemFailures: [] });
@@ -74,6 +79,23 @@ describe('ハンドラー + DynamoDB', () => {
     expect(item?.messageId).toEqual({ S: first.messageId });
   });
 
+  test('C-11 同じ eventId の送り直し（messageId は別）は成功扱いで、項目は変わらない', async () => {
+    // Scheduler の再試行や Producer の送り直しでは、本文は同じでも SQS の messageId が新しくなる
+    const body = order('C11', 1000);
+    const first = makeRecord(body);
+    const resent = makeRecord(body);
+    await expect(handler({ Records: [first] })).resolves.toEqual({ batchItemFailures: [] });
+    const saved = await getOrder(tableName, 'C11');
+
+    await expect(handler({ Records: [resent] })).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(await getOrder(tableName, 'C11')).toEqual(saved);
+    expect(saved?.messageId).toEqual({ S: first.messageId });
+    expect(logs).toContainEqual(
+      expect.objectContaining({ msg: 'already processed', messageId: resent.messageId, eventId: JSON.parse(body).eventId }),
+    );
+  });
+
   test('C-03 同じ messageId の再配信は成功扱いで、項目は変わらない', async () => {
     const record = makeRecord(order('C03', 1000));
     await expect(handler({ Records: [record] })).resolves.toEqual({ batchItemFailures: [] });
@@ -86,17 +108,19 @@ describe('ハンドラー + DynamoDB', () => {
 
     expect(await getOrder(tableName, 'C03')).toEqual(saved);
     expect(logs).toContainEqual(
-      expect.objectContaining({ msg: 'already written by this message', messageId: record.messageId }),
+      expect.objectContaining({ msg: 'already processed', messageId: record.messageId }),
     );
   });
 
   test.each([
     ['C-04', 'JSON でない', 'not-json', undefined],
-    ['C-05', 'amount なし', JSON.stringify({ orderId: 'C05' }), 'C05'],
+    ['C-05', 'amount なし', JSON.stringify({ ...orderEvent('C05', 0), data: { orderId: 'C05' } }), 'C05'],
     ['C-06', 'amount が文字列', order('C06', '1000'), 'C06'],
     ['C-07', 'orderId が数値', order(7007, 1000), '7007'],
     ['C-08', '本文が null', 'null', undefined],
-  ])('%s %s は失敗になる', async (_no, _title, body, orderId) => {
+    ['C-12', '旧形式（封筒なし）', JSON.stringify({ orderId: 'C12', amount: 1000 }), 'C12'],
+    ['C-13', 'schemaVersion が 2', order('C13', 1000, { schemaVersion: '2' }), 'C13'],
+  ])('%s %s は契約違反で失敗になる', async (_no, _title, body, orderId) => {
     const record = makeRecord(body);
 
     await expect(handler({ Records: [record] })).resolves.toEqual({
@@ -104,7 +128,12 @@ describe('ハンドラー + DynamoDB', () => {
     });
 
     expect(logs).toEqual([
-      expect.objectContaining({ level: 'ERROR', reason: 'PROCESSING_ERROR', messageId: record.messageId }),
+      expect.objectContaining({
+        level: 'ERROR',
+        reason: 'CONTRACT_VIOLATION',
+        messageId: record.messageId,
+        violations: expect.arrayContaining([expect.any(String)]),
+      }),
     ]);
     if (orderId) expect(await getOrder(tableName, orderId)).toBeUndefined();
   });

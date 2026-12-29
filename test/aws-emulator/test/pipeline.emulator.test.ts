@@ -12,6 +12,7 @@ import {
   loadHandler,
   type LogEntry,
   MAX_RECEIVE_COUNT,
+  order,
   poll,
   pollUntilDlqHas,
   type QueuePair,
@@ -60,7 +61,7 @@ describe('SQS → ハンドラー → DynamoDB → DLQ', () => {
   });
 
   test('P-01 正常なメッセージは保存されてキューから消え、再配信されない', async () => {
-    const messageId = await sendMessage(JSON.stringify({ orderId: 'P01', amount: 1000 }));
+    const messageId = await sendMessage(order('P01', 1000));
 
     const processed = await poll(pair!, handler);
     expect(processed.map((r) => r.messageId)).toEqual([messageId]);
@@ -77,10 +78,10 @@ describe('SQS → ハンドラー → DynamoDB → DLQ', () => {
 
   test('P-02 重複注文はちょうど maxReceiveCount 回処理された後、DLQ に移る', async () => {
     expect(MAX_RECEIVE_COUNT).toBe(3); // 仕様書の期待値。devConfig を変えたら仕様書も見直す
-    await sendMessage(JSON.stringify({ orderId: 'P02', amount: 1000 }));
+    await sendMessage(order('P02', 1000));
     expect(await poll(pair!, handler)).toHaveLength(1);
 
-    const body = JSON.stringify({ orderId: 'P02', amount: 9999 });
+    const body = order('P02', 9999);
     const duplicateId = await sendMessage(body);
     const processed = await pollUntilDlqHas(pair!, handler, 1);
 
@@ -100,9 +101,9 @@ describe('SQS → ハンドラー → DynamoDB → DLQ', () => {
     expect((await getOrder(tableName, 'P02'))?.amount).toEqual({ N: '1000' });
   });
 
-  test('P-03 正常 1 件・不正 2 件で、不正な 2 件だけが元の本文のまま DLQ に移る', async () => {
-    const okId = await sendMessage(JSON.stringify({ orderId: 'P03', amount: 1000 }));
-    const invalidBodies = ['not-json', '{"orderId":"P03-invalid"}'];
+  test('P-03 正常 1 件・契約違反 2 件で、違反の 2 件だけが元の本文のまま DLQ に移る', async () => {
+    const okId = await sendMessage(order('P03', 1000));
+    const invalidBodies = ['not-json', JSON.stringify({ orderId: 'P03-invalid', amount: 1000 })];
     for (const body of invalidBodies) await sendMessage(body);
 
     const processed = await pollUntilDlqHas(pair!, handler, invalidBodies.length);

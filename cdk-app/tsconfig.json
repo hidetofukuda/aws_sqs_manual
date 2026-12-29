@@ -26,6 +26,8 @@
     ],
     "noEmit": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
     "types": [
       "jest",
       "node"

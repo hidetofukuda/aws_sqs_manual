@@ -4,52 +4,34 @@ import {
   PutItemCommand,
 } from '@aws-sdk/client-dynamodb';
 import type { SQSBatchItemFailure, SQSBatchResponse, SQSEvent, SQSRecord } from 'aws-lambda';
+import { ContractViolationError, type OrderCreatedV1, parseOrderCreatedV1 } from '../../contracts';
 
 // クライアントはハンドラーの外で作り、ウォームスタート時に再利用する
 const client = new DynamoDBClient({});
 const TABLE_NAME = process.env.TABLE_NAME!;
 
-/** SQS メッセージ本文として受け取る注文データ */
-interface OrderMessage {
-  /** 注文 ID。DynamoDB のキー（pk = ORDER#<orderId>）になる */
-  orderId: string;
-  /** 金額 */
-  amount: number;
-}
-
-/**
- * SQS メッセージの本文（JSON）を注文データに変換し、形式を検証する。
- *
- * @param record - SQS から受け取った 1 件分のメッセージ。`record.body` に JSON 文字列が入っている
- * @returns 検証済みの注文データ
- * @throws 本文が JSON でない、または orderId(string) / amount(number) が無い場合。
- *         呼び出し元で失敗として扱われ、再配信 → DLQ の対象になる
- */
-const parseOrder = (record: SQSRecord): OrderMessage => {
-  const body = JSON.parse(record.body);
-  if (typeof body?.orderId !== 'string' || typeof body?.amount !== 'number') {
-    throw new Error('Invalid message: orderId(string) and amount(number) are required');
-  }
-  return { orderId: body.orderId, amount: body.amount };
-};
-
 /**
  * 注文を DynamoDB に条件付きで書き込む。
  * 同じ pk の項目がまだ無いときだけ書き込み、既にあれば ConditionalCheckFailedException になる。
- * ただし既存項目が同じメッセージ（再配信）で書かれたものなら、成功として扱う。
+ * ただし既存項目が同じ eventId で書かれたもの（SQS の再配信や、送信元の送り直し）なら、処理済みとして成功扱いにする。
+ * SQS の messageId は送り直すと変わるので、冪等キーには使わない（ADR-0003）。
  *
- * @param order - parseOrder で検証済みの注文データ
- * @param record - 元の SQS メッセージ。messageId を項目に保存し、再配信かどうかの判定に使う
- * @throws 別メッセージによる重複注文（ConditionalCheckFailedException）や DynamoDB のエラー
+ * @returns 今回書き込んだら 'written'、同じイベントで書き込み済みなら 'already-processed'
+ * @throws 別イベントによる重複注文（ConditionalCheckFailedException）や DynamoDB のエラー
  */
-const writeOrder = async (order: OrderMessage, record: SQSRecord): Promise<void> => {
+const writeOrder = async (event: OrderCreatedV1, record: SQSRecord): Promise<'written' | 'already-processed'> => {
   try {
     await client.send(
       new PutItemCommand({
         TableName: TABLE_NAME,
         Item: {
-          pk: { S: `ORDER#${order.orderId}` },
-          amount: { N: String(order.amount) },
+          pk: { S: `ORDER#${event.data.orderId}` },
+          amount: { N: String(event.data.amount) },
+          eventId: { S: event.eventId },
+          correlationId: { S: event.correlationId },
+          source: { S: event.source },
+          occurredAt: { S: event.occurredAt },
+          // 調査用。冪等性の判定には使わない
           messageId: { S: record.messageId },
           createdAt: { S: new Date().toISOString() },
         },
@@ -59,18 +41,23 @@ const writeOrder = async (order: OrderMessage, record: SQSRecord): Promise<void>
         ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
       }),
     );
+    return 'written';
   } catch (err) {
-    // 同じメッセージの再配信（前回は書き込めたが、その後に失敗した等）なら成功扱いにする
-    if (err instanceof ConditionalCheckFailedException && err.Item?.messageId?.S === record.messageId) {
-      console.log(JSON.stringify({ level: 'INFO', msg: 'already written by this message', messageId: record.messageId }));
-      return;
+    if (err instanceof ConditionalCheckFailedException && err.Item?.eventId?.S === event.eventId) {
+      return 'already-processed';
     }
     throw err;
   }
 };
 
+const reasonOf = (err: unknown): string => {
+  if (err instanceof ContractViolationError) return 'CONTRACT_VIOLATION';
+  if (err instanceof ConditionalCheckFailedException) return 'DUPLICATE_ORDER';
+  return 'PROCESSING_ERROR';
+};
+
 /**
- * Lambda のエントリーポイント。SQS から届いたメッセージを 1 件ずつ処理する。
+ * Lambda のエントリーポイント。SQS から届いた order.created v1 を 1 件ずつ処理する。
  * 失敗したメッセージの ID だけを batchItemFailures で返し、成功分は SQS から削除させる
  * （イベントソースで reportBatchItemFailures: true を有効にしている前提）。
  *
@@ -82,19 +69,31 @@ export const handler = async (event: SQSEvent): Promise<SQSBatchResponse> => {
   const batchItemFailures: SQSBatchItemFailure[] = [];
 
   for (const record of event.Records) {
+    let order: OrderCreatedV1 | undefined;
     try {
-      const order = parseOrder(record);
-      await writeOrder(order, record);
-      console.log(JSON.stringify({ level: 'INFO', msg: 'written', messageId: record.messageId, orderId: order.orderId }));
+      order = parseOrderCreatedV1(record.body);
+      const result = await writeOrder(order, record);
+      console.log(
+        JSON.stringify({
+          level: 'INFO',
+          msg: result === 'written' ? 'written' : 'already processed',
+          messageId: record.messageId,
+          eventId: order.eventId,
+          correlationId: order.correlationId,
+          orderId: order.data.orderId,
+        }),
+      );
     } catch (err) {
-      const reason = err instanceof ConditionalCheckFailedException ? 'DUPLICATE_ORDER' : 'PROCESSING_ERROR';
       console.error(
         JSON.stringify({
           level: 'ERROR',
-          reason,
+          reason: reasonOf(err),
           messageId: record.messageId,
+          eventId: order?.eventId,
+          correlationId: order?.correlationId,
           receiveCount: record.attributes.ApproximateReceiveCount,
           error: err instanceof Error ? err.message : String(err),
+          violations: err instanceof ContractViolationError ? err.violations : undefined,
         }),
       );
       // 失敗したメッセージだけを SQS に返す。これが再配信 → DLQ 移動のきっかけになる

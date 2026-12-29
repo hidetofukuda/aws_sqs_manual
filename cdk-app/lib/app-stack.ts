@@ -6,6 +6,7 @@ import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import { Construct } from 'constructs';
 import { EnvConfig } from './config';
+import { OrderSchedule } from './constructs/order-schedule';
 import { QueueWithDlq } from './constructs/queue-with-dlq';
 
 export interface AppStackProps extends StackProps {
@@ -57,6 +58,17 @@ export class AppStack extends Stack {
     );
 
     table.grantWriteData(consumer);
+
+    if (config.orderSchedule) {
+      const orderSchedule = new OrderSchedule(this, 'OrderSchedule', {
+        scheduleName: `${config.stageName}-order-schedule`,
+        expression: config.orderSchedule.expression,
+        amount: config.orderSchedule.amount,
+        queue: ingest.queue,
+      });
+      new CfnOutput(this, 'OrderScheduleName', { value: orderSchedule.schedule.scheduleName });
+      new CfnOutput(this, 'OrderScheduleDlqUrl', { value: orderSchedule.dlq.queueUrl });
+    }
 
     Validations.of(consumer).acknowledge({
       id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]',

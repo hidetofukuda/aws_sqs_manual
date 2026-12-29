@@ -9,6 +9,8 @@
     "test:emulator": "../test/aws-emulator/emulator.sh run jest --config ../test/aws-emulator/jest.config.js --runInBand"
   },
   "devDependencies": {
+    "@aws-sdk/client-iam": "^3.1198.0",
+    "@aws-sdk/client-scheduler": "^3.1198.0",
     "@aws-sdk/client-sqs": "^3.1151.0",
     "@swc/core": "^1.15.0",
     "@swc/jest": "^0.2.39",
@@ -22,6 +24,8 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1151.0",
+    "ajv": "^8.21.0",
+    "ajv-formats": "^3.0.1",
     "aws-cdk-lib": "^2.271.0",
     "cdk-nag": "^3.0.2",
     "constructs": "^10.5.0"

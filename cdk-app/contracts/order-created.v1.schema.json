@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/contracts/order-created.v1.schema.json",
+  "title": "order.created v1",
+  "description": "ingest キューに送る注文イベント。互換性のない変更は v2 として別ファイルにする（ADR-0003）",
+  "type": "object",
+  "required": ["schemaVersion", "eventId", "eventType", "occurredAt", "source", "correlationId", "data"],
+  "properties": {
+    "schemaVersion": {
+      "description": "契約のメジャーバージョン。互換性のない変更をしたときだけ上がる",
+      "const": "1"
+    },
+    "eventId": {
+      "description": "イベントの ID。冪等キーで、送り直しても同じ値にする",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "eventType": {
+      "const": "order.created"
+    },
+    "occurredAt": {
+      "description": "イベントが起きた時刻（UTC, RFC 3339）",
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "description": "送信元（例: order-scheduler）",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "correlationId": {
+      "description": "処理を追跡するための ID。ログに出す",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "data": {
+      "type": "object",
+      "required": ["orderId", "amount"],
+      "properties": {
+        "orderId": {
+          "description": "注文 ID。DynamoDB のキー（pk = ORDER#<orderId>）になる",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "amount": {
+          "description": "金額",
+          "type": "number"
+        }
+      }
+    }
+  }
+}
