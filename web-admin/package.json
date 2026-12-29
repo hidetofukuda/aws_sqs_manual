@@ -1,0 +1,25 @@
+{
+  "name": "web-admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SQS 管理画面（モック版と、AWS に接続する版）",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1179.0",
+    "@aws-sdk/client-sts": "^3.1179.0",
+    "@aws-sdk/credential-providers": "^3.1179.0",
+    "express": "^5.1.0",
+    "htmx.org": "^2.0.4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.10.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

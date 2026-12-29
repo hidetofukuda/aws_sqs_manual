@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQS 管理画面（AWS 接続）</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/htmx.min.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>SQS 管理画面</h1>
+    <span class="badge live">AWS に接続する版</span>
+    <nav>
+      <a href="/">モック</a>
+      <a href="/live.html" aria-current="page">AWS 接続</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="live-flash"></div>
+
+    <section>
+      <h2>接続設定</h2>
+      <div id="settings" hx-get="/live/settings" hx-trigger="load">読み込み中…</div>
+    </section>
+
+    <section>
+      <h2>接続状態</h2>
+      <div id="connection" hx-get="/live/status" hx-trigger="load, live-changed from:body">読み込み中…</div>
+    </section>
+
+    <section>
+      <div class="panel-head">
+        <h2>キュー一覧</h2>
+        <span class="muted">30 秒ごとに自動更新</span>
+      </div>
+      <div id="queues" hx-get="/live/queues" hx-trigger="load, every 30s, live-changed from:body">読み込み中…</div>
+    </section>
+
+    <section id="messages" class="placeholder">
+      <p class="muted">DLQ の「中身を見る」を押すと、ここにメッセージが表示されます。</p>
+    </section>
+
+    <section>
+      <h2>テスト送信</h2>
+      <div id="send" hx-get="/live/send-form" hx-trigger="load, live-changed from:body">読み込み中…</div>
+    </section>
+  </main>
+
+  <script>
+    // 新しいエラーや結果が出たら、前のお知らせを消す
+    document.addEventListener('htmx:beforeRequest', (e) => {
+      const flash = document.getElementById('live-flash');
+      if (flash && e.detail.elt.closest('#live-flash') === null) flash.innerHTML = '';
+    });
+  </script>
+</body>
+</html>

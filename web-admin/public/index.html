@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SQS 管理画面（モック）</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vendor/htmx.min.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>SQS 管理画面</h1>
+    <span class="badge mock">モック：AWS には接続していません</span>
+    <nav>
+      <a href="/" aria-current="page">モック</a>
+      <a href="/live.html">AWS 接続</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <div class="panel-head">
+        <h2>キュー一覧</h2>
+        <span class="muted">10 秒ごとに自動更新</span>
+      </div>
+      <div id="queues"
+        hx-get="/queues"
+        hx-trigger="load, every 10s, queues-changed from:body">
+        読み込み中…
+      </div>
+    </section>
+
+    <section id="messages" class="placeholder">
+      <p class="muted">DLQ の「中身を見る」を押すと、ここにメッセージが表示されます。</p>
+    </section>
+
+    <section>
+      <h2>テスト送信</h2>
+      <form hx-post="/queues/dev-ingest/messages" hx-target="#send-result">
+        <label>送信先 <code>dev-ingest</code></label>
+        <textarea name="body" rows="3">{"orderId":"001","amount":1000}</textarea>
+        <div class="actions">
+          <button type="submit">送信</button>
+          <button type="button" class="secondary"
+            onclick="this.form.body.value='not-json'">壊れたメッセージを入れる</button>
+        </div>
+      </form>
+      <div id="send-result"></div>
+    </section>
+  </main>
+</body>
+</html>
