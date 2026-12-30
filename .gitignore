@@ -1,11 +1,10 @@
 *.pkg
 .DS_Store
 cdk-app/outputs.json
-log/Qiita_draft/会社の金でAWSを使いたい/manual.md
 
 # push禁止のメモ
 *【push禁止】*
 
 # 会社の金でAWSを使いたい: アカウントIDなどを含む作業メモと、マスク前の画像
-log/Qiita_draft/会社の金でAWSを使いたい/manual.md
-log/Qiita_draft/会社の金でAWSを使いたい/image/*
+log/Qiita_draft/ * /*manual.md
+log/Qiita_draft/02_AWSマルチアカウント管理の進め/image/*
