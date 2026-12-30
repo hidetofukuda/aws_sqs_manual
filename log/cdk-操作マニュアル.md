@@ -38,9 +38,19 @@ npx cdk bootstrap aws://<ACCOUNT_ID>/ap-northeast-1
 
 ### 2.2 デプロイ
 
+デプロイ先のアカウント ID は、リポジトリに書かず環境変数で渡します（[config.ts](../cdk-app/lib/config.ts)）。
+
+| 環境変数 | 対象 |
+| --- | --- |
+| `DEV_ACCOUNT_ID` | `dev/*` |
+| `PRD_ACCOUNT_ID` | `prd/*` |
+
 ```bash
+export DEV_ACCOUNT_ID=<dev のアカウント ID>
 npx cdk deploy 'dev/*'
 ```
+
+設定しないと、ダミーの ID（dev は `111111111111`）になります。この場合も synth とテストはできますが、デプロイしようとすると、CDK が「認証情報のアカウントと違う」として止めます。間違ったアカウントに誤ってデプロイしてしまうことはありません。
 
 | オプション | 用途 |
 | --- | --- |
