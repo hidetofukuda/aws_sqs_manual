@@ -1,0 +1,10 @@
+{
+  "extends": "../../cdk-app/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../cdk-app/node_modules/@types"],
+    "paths": {
+      "*": ["../../cdk-app/node_modules/*", "../../cdk-app/node_modules/@types/*"]
+    }
+  },
+  "include": ["test/**/*.ts"]
+}
