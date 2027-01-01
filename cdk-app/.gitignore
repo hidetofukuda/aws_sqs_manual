@@ -1,15 +1,16 @@
+# ビルド成果物（jest.config.js は残す）
 *.js
 !jest.config.js
 *.d.ts
-node_modules
 
-# CDK asset staging directory
-.cdk.staging
-cdk.out
+node_modules/
 
+# CDK の出力
+cdk.out/
+.cdk.staging/
+
+# ローカルの秘密情報
 .env
 *.pem
-cdk.out/
-node_modules/
+
 .DS_Store
-EOF
