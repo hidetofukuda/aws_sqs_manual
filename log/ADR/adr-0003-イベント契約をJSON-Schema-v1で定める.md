@@ -8,20 +8,20 @@
 | 起票者 | （要記入） |
 | 意思決定者 | （要記入） |
 | 関係者 | （要記入） |
-| 関連ADR | [ADR-01: システム間連携の境界にAmazon SQSを採用する](adr-aqs-draft.md)、[ADR-0002: ローカルの結合テストに AWS Emulator を採用する](../Qiita_draft/04_AWSエミュレーターつかってみた/adr-aws-emulatorを通したローカルテストに比較.md) |
+| 関連ADR | [ADR-0001: システム間連携の境界にAmazon SQSを採用する](adr-0001-システム間連携の境界にSQSを採用する.md)、[ADR-0002: ローカルの結合テストに AWS Emulator を採用する](adr-0002-ローカルの結合テストにAWS-Emulatorを採用する.md) |
 | 関連チケット/資料 | [スキーマ](../../cdk-app/contracts/order-created.v1.schema.json)、[テスト仕様書](../Qiita_draft/04_AWSエミュレーターつかってみた/aws-emulator-テスト仕様書.md) |
 
 ## 1. コンテキスト（背景・課題）
 
 - 背景:
-  - ADR-01 で、Producer と Consumer（Lambda → DynamoDB）の間に SQS を置いた。
+  - ADR-0001 で、Producer と Consumer（Lambda → DynamoDB）の間に SQS を置いた。
   - SQS は本文をただの文字列として運び、中身を検証しない。
   - 定期的に注文を送る Producer として、EventBridge Scheduler を追加する。これで Producer が 2 つ以上になる。
 - 課題:
   - 本文の形（`{orderId: string, amount: number}`）は、Consumer の `parseOrder` の `if` 文にしか書かれていない。Producer 側からは見えない。
   - 形を変えるときのルールがない。Producer と Consumer を別々にデプロイすると、どちらかが壊れるおそれがある。
   - 冪等性を SQS の `messageId` で判定している。Producer が同じ注文を送り直すと `messageId` が新しくなるため、正しい送り直しが「重複注文」になり、DLQ に入る。
-  - ADR-01 の Negative に「相関IDとログ設計が必要」とあるが、本文に追跡用の項目がない。
+  - ADR-0001 の Negative に「相関IDとログ設計が必要」とあるが、本文に追跡用の項目がない。
 - 前提・制約:
   - 本番で旧形式を送っている Producer はまだない。
   - Consumer は TypeScript。Scheduler の Input は CDK で書く JSON で、実行時に変えられるのは `<aws.scheduler.*>` の値だけ。
@@ -197,3 +197,4 @@
 | 日付 | 変更内容 | 変更者 |
 | --- | --- | --- |
 | 2026-12-29 | 初版作成 | （要記入） |
+| 2027-01-01 | 関連ADRのリンクを、番号をそろえたファイル名に更新 | |
